@@ -1,0 +1,34 @@
+{
+  "id": "d3e11a62-0000-4000-8000-00000000a201",
+  "revision": 0,
+  "last_node_id": 1,
+  "last_link_id": 0,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "DevilMAGI2Setup",
+      "pos": [80, 80],
+      "size": [480, 640],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Devil MAGI-2 Setup",
+      "properties": {
+        "Node name for S&R": "DevilMAGI2Setup"
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 1,
+      "offset": [0, 0]
+    }
+  },
+  "version": 0.4
+}

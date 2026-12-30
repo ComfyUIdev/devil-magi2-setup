@@ -1,0 +1,16 @@
+[project]
+name = "devil-magi2-setup"
+version = "1.0.0"
+description = "Beginner setup for MAGI-2 in ComfyUI: detect the PC, install MAGI-2-ComfyUI, and download the models without a terminal."
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "comfyuidev.com" }]
+dependencies = []
+classifiers = [
+  "Operating System :: OS Independent",
+]
+
+[project.urls]
+Repository = "https://github.com/ComfyUIdev/devil-magi2-setup"
+Documentation = "https://github.com/ComfyUIdev/devil-magi2-setup"
+"Bug Tracker" = "https://github.com/ComfyUIdev/devil-magi2-setup/issues"
