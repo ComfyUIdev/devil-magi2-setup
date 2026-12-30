@@ -73,23 +73,63 @@ def _read_int_file(path: Path) -> int | None:
     return value
 
 
+def _cgroup_rel_paths() -> list[str]:
+    """Relative cgroup paths for this process, including nested container slices."""
+    found: list[str] = []
+    proc = Path("/proc/self/cgroup")
+    if not proc.is_file():
+        return found
+    try:
+        lines = proc.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return found
+    for line in lines:
+        parts = line.split(":")
+        if len(parts) < 3:
+            continue
+        rel = parts[-1].strip() or "/"
+        if rel not in found:
+            found.append(rel)
+    return found
+
+
 def cgroup_memory() -> tuple[int | None, int | None]:
-    """Return (limit_bytes, used_bytes) when a container cap is in force."""
-    pairs = (
+    """Return (limit_bytes, used_bytes) for the tightest container cap."""
+    candidates: list[tuple[Path, Path]] = [
         (Path("/sys/fs/cgroup/memory.max"), Path("/sys/fs/cgroup/memory.current")),
         (
             Path("/sys/fs/cgroup/memory/memory.limit_in_bytes"),
             Path("/sys/fs/cgroup/memory/memory.usage_in_bytes"),
         ),
-    )
-    for limit_path, used_path in pairs:
-        if not limit_path.is_file():
+    ]
+    for rel in _cgroup_rel_paths():
+        trimmed = rel.lstrip("/")
+        base_v2 = Path("/sys/fs/cgroup") / trimmed if trimmed else Path("/sys/fs/cgroup")
+        candidates.append((base_v2 / "memory.max", base_v2 / "memory.current"))
+        # Walk parents: a limit may sit on the pod slice rather than the leaf.
+        for parent in base_v2.parents:
+            if parent == Path("/sys/fs") or parent == Path("/"):
+                break
+            candidates.append((parent / "memory.max", parent / "memory.current"))
+            if parent == Path("/sys/fs/cgroup"):
+                break
+        base_v1 = Path("/sys/fs/cgroup/memory") / trimmed if trimmed else Path("/sys/fs/cgroup/memory")
+        candidates.append((base_v1 / "memory.limit_in_bytes", base_v1 / "memory.usage_in_bytes"))
+
+    best_limit: int | None = None
+    best_used: int | None = None
+    seen: set[Path] = set()
+    for limit_path, used_path in candidates:
+        if limit_path in seen or not limit_path.is_file():
             continue
+        seen.add(limit_path)
         limit = _read_int_file(limit_path)
+        if limit is None:
+            continue
         used = _read_int_file(used_path) if used_path.is_file() else None
-        if limit is not None:
-            return limit, used
-    return None, None
+        if best_limit is None or limit < best_limit:
+            best_limit, best_used = limit, used
+    return best_limit, best_used
 
 
 def _windows_ram() -> tuple[float, float] | None:

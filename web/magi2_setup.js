@@ -16,7 +16,7 @@ const CSS = `
 .dms-root{box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-width:100%;min-height:100%;margin:0;padding:0;color:#f3ebe7;font:12px/1.45 system-ui,sans-serif;pointer-events:auto;}
 .dms-root *{box-sizing:border-box;}
 .dms-card{display:flex;flex-direction:column;flex:1 1 auto;width:100%;height:100%;overflow:hidden;border:1px solid #5a3330;border-radius:6px;background:#1c1412;pointer-events:auto;}
-.dms-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:0 0 10px;}
+.dms-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:0 0 16px;}
 .dms-head{padding:12px 14px 10px;border-left:4px solid #e25b45;}
 .dms-kicker{margin:0 0 2px;color:#e25b45;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
 .dms-title{margin:0;color:#fff7f4;font-size:20px;font-weight:700;line-height:1.2;}
@@ -27,8 +27,10 @@ const CSS = `
 .dms-hw b{color:#fff7f4;font-weight:600;}
 .dms-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;}
 .dms-row label{color:#d8c8c2;}
+.dms-stack{display:flex;flex-direction:column;gap:6px;margin-top:6px;}
+.dms-stack label{color:#d8c8c2;}
 .dms-root select,.dms-root input[type=checkbox]{pointer-events:auto;}
-.dms-root select{min-width:160px;height:28px;padding:0 8px;border:1px solid #6a403c;border-radius:4px;background:#2a1c1a;color:#fff7f4;font:12px system-ui,sans-serif;}
+.dms-root select{width:100%;min-width:0;height:28px;padding:0 8px;border:1px solid #6a403c;border-radius:4px;background:#2a1c1a;color:#fff7f4;font:12px system-ui,sans-serif;}
 .dms-warn{margin:8px 12px 0;padding:8px 10px;border:1px solid rgba(226,91,69,.55);border-radius:6px;background:rgba(226,91,69,.12);color:#ffd4bf;}
 .dms-ok{margin:8px 12px 0;padding:8px 10px;border:1px solid rgba(125,206,160,.4);border-radius:6px;background:rgba(125,206,160,.1);color:#c8f0d8;}
 .dms-license{color:#d8c8c2;}
@@ -130,7 +132,7 @@ function attach(node) {
   verBox.append(el("h3", "", "Model version"));
   const recText = el("div", "dms-hw", "Choosing a version for this PC…");
   verBox.append(recText);
-  const verRow = el("div", "dms-row");
+  const verRow = el("div", "dms-stack");
   const quantSel = document.createElement("select");
   quantSel.setAttribute("aria-label", "Model version");
   const formatSel = document.createElement("select");
@@ -274,16 +276,16 @@ function attach(node) {
   }
 
   function fillVersions(rec) {
-    const keep = quantSel.value || "auto";
-    quantSel.innerHTML = "";
-    quantSel.append(new Option("Recommended for this PC", "auto"));
-    for (const version of rec.versions || []) {
-      quantSel.append(new Option(`${version.label} (~${Math.round(version.size_gib)} GB)`, version.quant));
+    if (quantSel.options.length === 0) {
+      quantSel.append(new Option("Recommended for this PC", "auto"));
+      for (const version of rec.versions || []) {
+        quantSel.append(new Option(`${version.label} (~${Math.round(version.size_gib)} GB)`, version.quant));
+      }
+      quantSel.value = "auto";
     }
-    const allowed = [...quantSel.options].some((opt) => opt.value === keep);
-    quantSel.value = allowed ? keep : "auto";
     const chosen = rec.choice || {};
-    formatSel.disabled = chosen.allows_single === false;
+    const running = state.last?.job && ["running", "cancelling"].includes(state.last.job.status);
+    formatSel.disabled = running || chosen.allows_single === false;
     if (chosen.allows_single === false) formatSel.value = "sharded";
   }
 
@@ -450,19 +452,19 @@ function attach(node) {
       serialize: false,
       hideOnZoom: false,
       getMinHeight() {
-        return 560;
+        return 780;
       },
       getHeight() {
-        return 560;
+        return 920;
       },
     });
     widget.serialize = false;
-    widget.computeLayoutSize = () => ({ minHeight: 560, minWidth: 420 });
-    widget.computeSize = (width) => [Math.max(width || 0, 420), 560];
+    widget.computeLayoutSize = () => ({ minHeight: 780, minWidth: 440 });
+    widget.computeSize = (width) => [Math.max(width || 0, 440), 920];
   }
 
-  const width = Math.max(node.size?.[0] || 0, 460);
-  const height = Math.max(node.size?.[1] || 0, 620);
+  const width = Math.max(node.size?.[0] || 0, 500);
+  const height = Math.max(node.size?.[1] || 0, 1020);
   node.setSize?.([width, height]);
 
   refresh();

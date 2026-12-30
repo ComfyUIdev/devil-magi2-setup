@@ -42,3 +42,28 @@ def test_missing_nvidia_smi_reports_no_card():
 def test_disk_free_reads_a_real_folder(tmp_path):
     free = hardware.detect_disk_free_gib(tmp_path)
     assert free > 0
+
+
+def test_nested_cgroup_limit_is_honoured(tmp_path, monkeypatch):
+    leaf = tmp_path / "sys" / "fs" / "cgroup" / "pod" / "workload"
+    leaf.mkdir(parents=True)
+    (tmp_path / "sys" / "fs" / "cgroup" / "pod" / "memory.max").write_text("max\n", encoding="utf-8")
+    (leaf / "memory.max").write_text(str(16 * 1024**3), encoding="utf-8")
+    (leaf / "memory.current").write_text(str(4 * 1024**3), encoding="utf-8")
+    proc = tmp_path / "cgroup"
+    proc.write_text("0::/pod/workload\n", encoding="utf-8")
+
+    real_path = hardware.Path
+
+    def fake_path(value):
+        text = str(value)
+        if text == "/proc/self/cgroup":
+            return proc
+        if text.startswith("/sys/fs/cgroup"):
+            return tmp_path / text.lstrip("/")
+        return real_path(value)
+
+    monkeypatch.setattr(hardware, "Path", fake_path)
+    limit, used = hardware.cgroup_memory()
+    assert limit == 16 * 1024**3
+    assert used == 4 * 1024**3
