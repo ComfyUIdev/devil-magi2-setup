@@ -349,7 +349,9 @@ function attach(node) {
     if (quantSel.options.length === 0) {
       quantSel.append(new Option("Recommended for this PC", "auto"));
       for (const version of rec.versions || []) {
-        quantSel.append(new Option(`${version.label} (~${Math.round(version.size_gib)} GB)`, version.quant));
+        const size = version.size_gb || version.size_gib;
+        const tag = version.entropack ? "EntroPack, optional" : `~${Math.round(version.size_gib)} GiB`;
+        quantSel.append(new Option(`${version.label} (${tag}, ${size} GB)`, version.quant));
       }
       quantSel.value = "auto";
     }
@@ -387,7 +389,10 @@ function attach(node) {
     recText.textContent =
       quantSel.value === "auto"
         ? `Recommended: ${recLabel}. ${rec.recommended?.plain || ""} About ${Math.round(rec.needed_gib || 0)} GB with the helper files.`
-        : `You chose ${chosen.label}. ${chosen.plain || ""} About ${Math.round(rec.needed_gib || 0)} GB with the helper files.`;
+        : `You chose ${chosen.label}. ${chosen.plain || ""} About ${Math.round(rec.needed_gib || 0)} GiB with the helper files.`;
+    if (chosen.entropack) {
+      recText.textContent += " Windows is less tested for EntroPack.";
+    }
 
     const warnings = rec.warnings || [];
     if (warnings.length) {

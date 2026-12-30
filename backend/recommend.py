@@ -61,6 +61,12 @@ def hardware_warnings(hw: dict[str, Any], quant: str, include_lora: bool) -> lis
             f"This PC has {ram:.0f} GB of RAM. MAGI-2 needs 32 GB or more."
         )
 
+    if QUANT_INFO.get(quant, {}).get("entropack"):
+        warnings.append(
+            "EntroPack is an optional higher-quality alternative. It is somewhat slower than QTIP, "
+            "and Windows is less tested."
+        )
+
     if hw.get("ram_limited_by_container"):
         warnings.append(
             "This machine is inside a container, so the RAM shown is the container "
@@ -75,7 +81,7 @@ def hardware_warnings(hw: dict[str, Any], quant: str, include_lora: bool) -> lis
             f"The models drive has {disk:.0f} GB free. This download needs about "
             f"{need:.0f} GB, including the text encoder and decoders."
         )
-    elif disk < 150.0 and quant != "qtip15":
+    elif disk < 150.0 and quant not in ("qtip15", "entropack-1.7b"):
         warnings.append(
             "The MAGI-2 guide asks for about 150 GB free on an NVMe SSD. "
             "A smaller version may fit more easily."
@@ -89,9 +95,12 @@ def describe_choice(quant: str) -> dict[str, Any]:
         "quant": quant,
         "label": info["label"],
         "size_gib": info["size_gib"],
+        "size_gb": info.get("size_gb", info["size_gib"]),
         "plain": info["plain"],
         "allows_single": info["single"] is not None,
         "load_name": info["folder"],
+        "single_name": info["single"],
+        "entropack": bool(info.get("entropack")),
     }
 
 
@@ -117,5 +126,18 @@ def build_recommendation(
         "warnings": warnings,
         "unsupported": bool(unsupported),
         "disk_short": bool(disk_short),
-        "versions": [describe_choice(key) for key in ("qtip2", "qtip15", "w4a8", "lf-ternary")],
+        "versions": [
+            describe_choice(key)
+            for key in (
+                "qtip2",
+                "qtip15",
+                "w4a8",
+                "lf-ternary",
+                "entropack-1.7b",
+                "entropack-2b",
+                "entropack-2.3b",
+                "entropack-3b",
+                "entropack-3.4b",
+            )
+        ],
     }

@@ -45,7 +45,23 @@ def transformer_ready(models: Path, quant: str, fmt: str) -> bool:
         return _exists_file(backbone, 1024) and _sharded_ready(experts)
     if fmt == "single" and info["single"]:
         return _exists_file(diff / str(info["single"]), 1024)
-    return _sharded_ready(diff / str(info["folder"]))
+    folder = diff / str(info["folder"])
+    if info.get("entropack"):
+        return _entropack_sharded_ready(folder)
+    return _sharded_ready(folder)
+
+
+def _entropack_sharded_ready(folder: Path) -> bool:
+    index = folder / "model.safetensors.index.json"
+    if not index.is_file():
+        return False
+    try:
+        meta = __import__("json").loads(index.read_text(encoding="utf-8")).get("metadata") or {}
+    except (OSError, ValueError):
+        return False
+    if meta.get("format") not in ("magi2_entropack_v1", "magi2_entropack_v2"):
+        return False
+    return _sharded_ready(folder)
 
 
 def files_status(

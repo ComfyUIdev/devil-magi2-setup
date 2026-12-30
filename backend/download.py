@@ -16,8 +16,10 @@ from .constants import (
     LORA_HTTPS,
     LORA_REPO,
     LORA_REPO_PATH,
+    OLD_PACK_MESSAGE,
     QUANT_INFO,
 )
+from .locate import pack_root
 from .jobs import Job
 from .locate import find_magi2_pack, models_dir
 from .presence import files_status, folder_bytes, watched_paths
@@ -40,18 +42,42 @@ def resolve_quant(choice: str) -> str:
     return recommend_quant(hw.get("vram_gb", 0.0), hw.get("ram_total_gb", 0.0))
 
 
+def is_entropack(quant: str) -> bool:
+    return bool(QUANT_INFO.get(quant, {}).get("entropack"))
+
+
+def pack_supports_entropack(pack: Path) -> bool:
+    return (pack / "install_entropack.py").is_file() and (pack / "backend" / "entropack_ops.py").is_file()
+
+
 def downloader_argv(pack: Path, quant: str, fmt: str) -> list[str]:
+    if quant not in QUANT_INFO:
+        raise DownloadError("Unknown model version.")
+    if is_entropack(quant):
+        raise DownloadError("EntroPack uses this pack's own fixed download, not download_models.py.")
     script = pack / "download_models.py"
     if not script.is_file():
         raise DownloadError("MAGI-2-ComfyUI is missing download_models.py.")
-    if quant not in QUANT_INFO:
-        raise DownloadError("Unknown model version.")
     argv = [sys.executable, str(script), "--quant", quant]
     if fmt == "single":
         if QUANT_INFO[quant]["single"] is None:
             raise DownloadError("Ternary only comes as a folder of parts.")
         argv.extend(["--format", "single"])
     return argv
+
+
+def entropack_fetch_argv(models: Path, quant: str, fmt: str) -> list[str]:
+    if not is_entropack(quant):
+        raise DownloadError("That version is not an EntroPack tier.")
+    script = pack_root() / "backend" / "fetch_entropack.py"
+    return [sys.executable, str(script), "--quant", quant, "--format", fmt, "--models", str(models)]
+
+
+def entropack_install_argv(pack: Path) -> list[str]:
+    script = pack / "install_entropack.py"
+    if not script.is_file():
+        raise DownloadError(OLD_PACK_MESSAGE)
+    return [sys.executable, str(script)]
 
 
 def _ensure_hub() -> None:
@@ -126,15 +152,14 @@ def _watch_bytes(job: Job, models: Path, total_bytes: int, stop: threading.Event
         )
 
 
-def _run_upstream(job: Job, pack: Path, quant: str, fmt: str) -> None:
-    argv = downloader_argv(pack, quant, fmt)
+def _run_command(job: Job, argv: list[str], cwd: Path, start_message: str) -> None:
     env = os.environ.copy()
     env["PYTHONUNBUFFERED"] = "1"
     env["HF_HUB_DISABLE_TELEMETRY"] = "1"
-    job.update(message="Starting the MAGI-2 downloader…", current_file="")
+    job.update(message=start_message, current_file="")
     proc = subprocess.Popen(
         argv,
-        cwd=str(pack),
+        cwd=str(cwd),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -156,7 +181,30 @@ def _run_upstream(job: Job, pack: Path, quant: str, fmt: str) -> None:
     reader.join(timeout=2)
     job.process = None
     if proc.returncode != 0:
-        raise DownloadError("The MAGI-2 downloader stopped with an error. Press Resume to try again.")
+        raise DownloadError("The download stopped with an error. Press Resume to try again.")
+
+
+def _run_upstream(job: Job, pack: Path, quant: str, fmt: str) -> None:
+    _run_command(job, downloader_argv(pack, quant, fmt), pack, "Starting the MAGI-2 downloader…")
+
+
+def _run_entropack(job: Job, pack: Path, models: Path, quant: str, fmt: str) -> None:
+    if not pack_supports_entropack(pack):
+        raise DownloadError(OLD_PACK_MESSAGE)
+    _run_command(
+        job,
+        entropack_install_argv(pack),
+        pack,
+        "Installing the EntroPack runtime with ComfyUI's Python. PyTorch is left unchanged…",
+    )
+    if job.cancelled():
+        raise DownloadError("Download cancelled.")
+    _run_command(
+        job,
+        entropack_fetch_argv(models, quant, fmt),
+        pack_root(),
+        "Downloading the EntroPack checkpoint and helper files…",
+    )
 
 
 def _download_lora_hub(dest: Path) -> None:
@@ -218,8 +266,11 @@ def run_download(job: Job) -> None:
     models = models_dir()
     models.mkdir(parents=True, exist_ok=True)
 
+    if is_entropack(quant) and not pack_supports_entropack(pack):
+        raise DownloadError(OLD_PACK_MESSAGE)
+
     status = files_status(quant, fmt, include_lora, models)
-    if status["complete"]:
+    if status["complete"] and not is_entropack(quant):
         job.update(
             status="done",
             percent=100.0,
@@ -236,7 +287,9 @@ def run_download(job: Job) -> None:
     watcher.start()
     try:
         need_main = any(name != "speed_lora" for name in status["missing"])
-        if need_main:
+        if is_entropack(quant):
+            _run_entropack(job, pack, models, quant, fmt)
+        elif need_main:
             _run_upstream(job, pack, quant, fmt)
         if include_lora:
             if job.cancelled():

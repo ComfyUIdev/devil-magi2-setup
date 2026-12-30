@@ -66,6 +66,18 @@ The card follows the MAGI-2-ComfyUI guide:
 
 Ternary is there if you want the low-end / slower-SSD option. The card warns you when the GPU, RAM, or free disk is not enough.
 
+**EntroPack** is an optional extra choice, not the automatic recommendation. QTIP stays the default for a first install. EntroPack can look better, and it is somewhat slower than QTIP. Windows is less tested.
+
+| Choice | Size |
+| --- | ---: |
+| EntroPack 1.7b | 113.92 GB (106.09 GiB) |
+| EntroPack 2b | 131.29 GB (122.28 GiB) |
+| EntroPack 2.3b | 149.18 GB (138.93 GiB) |
+| EntroPack 3b | 189.78 GB (176.75 GiB) |
+| EntroPack 3.4b | 212.97 GB (198.35 GiB) |
+
+Each tier can be a folder of parts or one file. The download also fetches the same helper files as the other versions. The card then runs upstream `install_entropack.py` with ComfyUI's Python. That installer does not change PyTorch. If the installed MAGI-2-ComfyUI is too old for EntroPack, the card says so. The mixed EntroPack builder is not included.
+
 Each version also downloads the text encoder, the video and audio decoders, the small preview decoder, and optionally the speed LoRA.
 
 ## Credits
