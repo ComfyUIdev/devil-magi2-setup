@@ -39,6 +39,14 @@ def test_source_has_no_shell_eval_or_registry_publish():
     assert tree is not None
 
 
+def test_checkbox_ids_do_not_use_node_id():
+    text = (ROOT / "web" / "magi2_setup.js").read_text(encoding="utf-8")
+    assert "node.id" not in text
+    assert "nextCardKey" in text
+    assert "Download is off" in text
+    assert "Restart ComfyUI" in text
+
+
 def test_example_workflow_uses_the_setup_node():
     import json
 

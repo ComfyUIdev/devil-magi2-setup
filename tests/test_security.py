@@ -94,3 +94,8 @@ def test_install_needs_confirm_and_resume_needs_license():
     parse_cancel_body({})
     with pytest.raises(RequestError):
         parse_cancel_body({"cmd": "rm -rf /"})
+    from backend.security import parse_restart_body
+
+    parse_restart_body({})
+    with pytest.raises(RequestError):
+        parse_restart_body({"path": "/tmp"})

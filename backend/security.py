@@ -116,3 +116,10 @@ def parse_cancel_body(data: Any) -> dict[str, Any]:
     if body:
         raise RequestError("Cancel does not take any settings.")
     return {}
+
+
+def parse_restart_body(data: Any) -> dict[str, Any]:
+    body = _as_dict(data)
+    if body:
+        raise RequestError("Restart does not take any settings.")
+    return {}

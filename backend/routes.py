@@ -11,12 +11,14 @@ from .locate import magi2_nodes_loaded
 from .presence import files_status
 from .recommend import build_recommendation
 from .download import resolve_quant, run_download
+from .restart import queue_busy, restart_block_reason, schedule_restart, supervisor_kind
 from .security import (
     RequestError,
     check_mutating_headers,
     parse_cancel_body,
     parse_download_body,
     parse_install_body,
+    parse_restart_body,
     parse_resume_body,
 )
 from .constants import LICENSE_NAME, LICENSE_URL, UPSTREAM_URL, WEIGHTS_URL
@@ -31,13 +33,20 @@ def status_payload(quant: str = "auto", fmt: str = "sharded", include_lora: bool
     pack = pack_status()
     files = files_status(chosen, fmt if not (chosen == "lf-ternary" and fmt == "single") else "sharded", include_lora)
     job = jobs.MANAGER.snapshot()
+    nodes_loaded = magi2_nodes_loaded()
     return {
         "hardware": hw,
         "recommendation": rec,
         "pack": pack,
-        "nodes_loaded": magi2_nodes_loaded(),
+        "nodes_loaded": nodes_loaded,
         "files": files,
         "job": job,
+        "queue_busy": queue_busy(),
+        "restart": {
+            "available": True,
+            "supervisor": supervisor_kind(),
+            "needed": bool(pack.get("installed") and not nodes_loaded),
+        },
         "license": {
             "name": LICENSE_NAME,
             "url": LICENSE_URL,
@@ -162,6 +171,23 @@ def register_on(routes, web) -> None:
         except RuntimeError as exc:
             return _json_error(web, str(exc), 409)
 
+    async def post_restart(request):
+        try:
+            check_mutating_headers(request.headers, request.host)
+            parse_restart_body(await _read_json(request))
+            reason = restart_block_reason(jobs.MANAGER.busy())
+            if reason:
+                return _json_error(web, reason, 409)
+            schedule_restart()
+            return web.json_response(
+                {
+                    "status": "restarting",
+                    "message": "ComfyUI is restarting. This page will reload when it is back.",
+                }
+            )
+        except RequestError as exc:
+            return _json_error(web, str(exc), 400)
+
     def _bind(method: str, path: str, handler) -> None:
         adder = getattr(routes, f"add_{method}", None)
         if callable(adder):
@@ -175,6 +201,7 @@ def register_on(routes, web) -> None:
         _bind("post", f"{prefix}/devil-magi2-setup/download", post_download)
         _bind("post", f"{prefix}/devil-magi2-setup/cancel", post_cancel)
         _bind("post", f"{prefix}/devil-magi2-setup/resume", post_resume)
+        _bind("post", f"{prefix}/devil-magi2-setup/restart", post_restart)
 
 
 def setup_routes() -> None:

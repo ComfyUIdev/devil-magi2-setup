@@ -25,7 +25,7 @@ cd ComfyUI/custom_nodes
 git clone https://github.com/ComfyUIdev/devil-magi2-setup
 ```
 
-Restart ComfyUI.
+Restart ComfyUI. The setup card can do that restart for you.
 
 ### ComfyUI-Manager (Git URL)
 
@@ -41,13 +41,16 @@ Do not look for this pack in the Registry list. It is GitHub-only.
 1. Double-click the canvas and add **Devil MAGI-2 Setup** (menu **Devil Nodes / MAGI-2**).
 2. Or drag [`example_workflows/devil_magi2_setup.json`](example_workflows/devil_magi2_setup.json) onto ComfyUI.
 3. Read **This PC**. The card recommends a model version. You can pick another.
-4. If MAGI-2-ComfyUI is missing, press **Install MAGI-2-ComfyUI**, confirm, then **restart ComfyUI**.
-5. Tick the license box.
-6. Press **Download models**. Leave the card open, or refresh the browser: the download keeps going.
-7. When it finishes, restart ComfyUI if the MAGI-2 nodes are not loaded yet.
-8. Open a MAGI-2 workflow from that pack, for example `t2v_clean.json`, pick the model, and press Run.
+4. If MAGI-2-ComfyUI is missing, press **Install MAGI-2-ComfyUI** and confirm.
+5. Press **Restart ComfyUI**, confirm on the card, and wait for the page to reload. The button is always there. It is highlighted when the pack is on disk but the nodes are not loaded yet.
+6. Tick the license box.
+7. Press **Download models**. If the button is off, the card says what is missing: install the pack, or tick the license. Leave the card open, or refresh the browser: the download keeps going.
+8. When it finishes, restart again if a MAGI-2 list still looks empty.
+9. Open a MAGI-2 workflow from that pack, for example `t2v_clean.json`, pick the model, and press Run.
 
 **Cancel** stops the current job and keeps files that already finished. **Resume** continues.
+
+**Restart ComfyUI** starts this same ComfyUI again with the same Python, arguments, folder, and environment. It does not need ComfyUI-Manager. It works for a normal launch and when systemd or Supervisor is watching the process. Restart is refused while a setup job is running or a workflow is queued. If the server does not come back, the card says so.
 
 Only one setup job runs at a time. Files that are already in the right folders are skipped.
 
