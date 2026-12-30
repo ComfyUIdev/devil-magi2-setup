@@ -1,2 +1,79 @@
-# devil-magi2-setup
-One-click MAGI-2 model setup inside ComfyUI
+# Devil MAGI-2 Setup
+
+A ComfyUI helper card that gets MAGI-2 ready **without a terminal**. It checks your PC, installs [MAGI-2-ComfyUI](https://github.com/alisson-anjos/MAGI-2-ComfyUI) if it is missing, and downloads the models into the folders that pack already uses.
+
+This pack is shared **only on GitHub**. It is not published to the Comfy Registry.
+
+MAGI-2 itself is made by **Sand AI**. The ComfyUI nodes and quantized files are by **Alisson Anjos**. This setup card does not include model weights.
+
+## What you need
+
+- ComfyUI on Windows or Linux
+- An NVIDIA card with **12 GB** of memory or more
+- **32 GB** of system RAM or more
+- About **150 GB** free on an NVMe SSD (the card will tell you if you are short)
+- Git, if MAGI-2-ComfyUI is not installed yet
+
+MAGI-2 weights are **non-commercial**. Read the [MAGI Model Community License](https://github.com/alisson-anjos/MAGI-2-ComfyUI/blob/main/LICENSE) before you download.
+
+## Install this pack
+
+### Git
+
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/ComfyUIdev/devil-magi2-setup
+```
+
+Restart ComfyUI.
+
+### ComfyUI-Manager (Git URL)
+
+1. Open **Manager**.
+2. Choose **Install via Git URL**.
+3. Paste `https://github.com/ComfyUIdev/devil-magi2-setup`
+4. Restart ComfyUI.
+
+Do not look for this pack in the Registry list. It is GitHub-only.
+
+## Use the card
+
+1. Double-click the canvas and add **Devil MAGI-2 Setup** (menu **Devil Nodes / MAGI-2**).
+2. Or drag [`example_workflows/devil_magi2_setup.json`](example_workflows/devil_magi2_setup.json) onto ComfyUI.
+3. Read **This PC**. The card recommends a model version. You can pick another.
+4. If MAGI-2-ComfyUI is missing, press **Install MAGI-2-ComfyUI**, confirm, then **restart ComfyUI**.
+5. Tick the license box.
+6. Press **Download models**. Leave the card open, or refresh the browser: the download keeps going.
+7. When it finishes, restart ComfyUI if the MAGI-2 nodes are not loaded yet.
+8. Open a MAGI-2 workflow from that pack, for example `t2v_clean.json`, pick the model, and press Run.
+
+**Cancel** stops the current job and keeps files that already finished. **Resume** continues.
+
+Only one setup job runs at a time. Files that are already in the right folders are skipped.
+
+## Which version?
+
+The card follows the MAGI-2-ComfyUI guide:
+
+| Your PC | Suggested version |
+| --- | --- |
+| 12 to 16 GB card, or about 32 GB of RAM | QTIP-1.5-Mix |
+| 24 GB card with 64 GB of RAM or more, or if you are not sure | QTIP 2-bit |
+| RTX 5090-class card with 256 GB of RAM | W4A8 |
+
+Ternary is there if you want the low-end / slower-SSD option. The card warns you when the GPU, RAM, or free disk is not enough.
+
+Each version also downloads the text encoder, the video and audio decoders, the small preview decoder, and optionally the speed LoRA.
+
+## Credits
+
+- **Sand AI** — MAGI-2 model, TurboVAED decoder, and the MAGI Model Community License
+- **Alisson Anjos** — [MAGI-2-ComfyUI](https://github.com/alisson-anjos/MAGI-2-ComfyUI), quantized weights on [Hugging Face](https://huggingface.co/Alissonerdx/MAGI-2-ComfyUI), and `download_models.py`
+- Qwen3.5-27B text encoder files from the MAGI-2-ComfyUI download plan
+- EAR_VAE, Wan2.2 VAE, and the LightX2V preview decoder, as listed by MAGI-2-ComfyUI
+
+This setup pack is by [ComfyUIdev](https://github.com/ComfyUIdev). It drives the upstream downloader after you click Download. It does not rehost weights.
+
+## License
+
+The code in this repository is MIT. MAGI-2 weights stay under Sand AI's MAGI Model Community License (non-commercial).
