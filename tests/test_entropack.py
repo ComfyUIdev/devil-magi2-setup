@@ -73,9 +73,62 @@ def test_presence_detects_sharded_and_unified(tmp_path):
     )
     (folder / "model-00001.safetensors").write_bytes(b"x" * 2048)
     assert transformer_ready(models, "entropack-2b", "sharded") is True
-    unified = models / "diffusion_models" / "entropack_2b_unified.safetensors"
-    unified.write_bytes(b"x" * 2048)
+    official = models / "diffusion_models" / "entropack_2b_unified.safetensors"
+    official.write_bytes(b"x" * 2048)
     assert transformer_ready(models, "entropack-2b", "single") is True
+    listed = models / "diffusion_models" / "magi2_entropack_2b_unified.safetensors"
+    official.replace(listed)
+    assert transformer_ready(models, "entropack-2b", "single") is True
+
+
+def test_upstream_discovers_sharded_and_renamed_unified(tmp_path):
+    import json
+    import struct
+    import sys
+
+    upstream = Path("/tmp/study/MAGI-2-ComfyUI")
+    if not (upstream / "backend" / "paths.py").is_file():
+        pytest.skip("upstream MAGI-2-ComfyUI is not available")
+    import importlib.util
+
+    def load(name, relative):
+        spec = importlib.util.spec_from_file_location(name, upstream / relative)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        return module
+
+    paths = load("upstream_magi2_paths", "backend/paths.py")
+    eo = load("upstream_magi2_entropack_ops", "backend/entropack_ops.py")
+
+    diff = tmp_path / "diffusion_models"
+    diff.mkdir()
+    shard = diff / "entropack_2b_sharded"
+    shard.mkdir()
+    (shard / "model.safetensors.index.json").write_text(
+        json.dumps({"metadata": {"format": "magi2_entropack_v1"}, "weight_map": {}}),
+        encoding="utf-8",
+    )
+    (shard / "model-00001.safetensors").write_bytes(b"x" * 32)
+
+    def write_st(path: Path) -> None:
+        header = {
+            "dummy": {"dtype": "U8", "shape": [1], "data_offsets": [0, 1]},
+            "__metadata__": {"entropack_format": "magi2_entropack_v1", "entropack_meta": "{}"},
+        }
+        raw = json.dumps(header).encode()
+        path.write_bytes(struct.pack("<Q", len(raw)) + raw + b"\x00")
+
+    write_st(diff / "entropack_2b_unified.safetensors")
+    write_st(diff / "magi2_entropack_2b_unified.safetensors")
+    paths._folder_roots = lambda categories: [diff]
+    paths._found_folders = lambda: []
+    found = paths.discover_models("model")
+    assert "entropack_2b_sharded" in found
+    assert "magi2_entropack_2b_unified.safetensors" in found
+    assert "entropack_2b_unified.safetensors" not in found
+    assert eo.is_entropack_dir(found["entropack_2b_sharded"]) is True
+    assert eo.is_entropack_dir(found["magi2_entropack_2b_unified.safetensors"]) is True
 
 
 def test_old_pack_is_rejected(tmp_path):

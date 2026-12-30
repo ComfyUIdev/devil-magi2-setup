@@ -44,7 +44,10 @@ def transformer_ready(models: Path, quant: str, fmt: str) -> bool:
         experts = diff / "lf_progressive" / "lf_experts_ternary_sharded"
         return _exists_file(backbone, 1024) and _sharded_ready(experts)
     if fmt == "single" and info["single"]:
-        return _exists_file(diff / str(info["single"]), 1024)
+        if _exists_file(diff / str(info["single"]), 1024):
+            return True
+        source = info.get("source_single")
+        return bool(source) and _exists_file(diff / str(source), 1024)
     folder = diff / str(info["folder"])
     if info.get("entropack"):
         return _entropack_sharded_ready(folder)

@@ -42,12 +42,23 @@ def download_checkpoint(models: Path, quant: str, fmt: str) -> None:
     hf_hub_download, snapshot_download = _hub()
     if fmt == "single":
         filename = str(info["single"])
+        source_name = str(info.get("source_single") or filename)
         dest = diff / filename
+        source = diff / source_name
         if dest.is_file() and dest.stat().st_size > 1024:
             print(f"Already present: {filename}", flush=True)
             return
+        if source.is_file() and source.stat().st_size > 1024 and source != dest:
+            source.replace(dest)
+            print(f"Renamed {source_name} to {filename} so MAGI-2 can list it.", flush=True)
+            return
         print(f"Downloading: {info['label']} single file ...", flush=True)
-        hf_hub_download(repo_id=MAIN_REPO, filename=filename, local_dir=str(diff))
+        hf_hub_download(repo_id=MAIN_REPO, filename=source_name, local_dir=str(diff))
+        if not source.is_file():
+            raise SystemExit(f"The EntroPack file {source_name} did not download.")
+        if source != dest:
+            source.replace(dest)
+        print(f"Saved as {filename} so MAGI-2 can list it.", flush=True)
         return
     folder = str(info["folder"])
     index = diff / folder / "model.safetensors.index.json"
