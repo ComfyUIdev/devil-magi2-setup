@@ -11,6 +11,13 @@ const NODE_TYPE = "DevilMAGI2Setup";
 const STYLE_ID = "devil-magi2-setup-style";
 const HEADER = { "Content-Type": "application/json", "X-Devil-MAGI2-Setup": "1" };
 const POLL_MS = 800;
+const RESTART_WAIT_MS = 90000;
+let cardSerial = 0;
+
+function nextCardKey() {
+  cardSerial += 1;
+  return `dms-${Date.now().toString(36)}-${cardSerial}-${Math.random().toString(36).slice(2, 8)}`;
+}
 
 const CSS = `
 .dms-root{box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-width:100%;min-height:100%;margin:0;padding:0;color:#f3ebe7;font:12px/1.45 system-ui,sans-serif;pointer-events:auto;}
@@ -40,11 +47,17 @@ const CSS = `
 .dms-btn:hover{border-color:#e25b45;}
 .dms-btn.primary{border-color:#e25b45;background:#e25b45;color:#1c1412;}
 .dms-btn:disabled{opacity:.5;cursor:default;}
+.dms-btn.restart{border-color:#e25b45;background:#e25b45;color:#1c1412;}
 .dms-bar{height:8px;margin-top:8px;border-radius:99px;background:#2a1c1a;overflow:hidden;}
 .dms-bar > span{display:block;height:100%;width:0;background:#e25b45;}
 .dms-meta{margin-top:6px;color:#d8c8c2;font-size:11px;}
 .dms-meta b{color:#fff7f4;}
 .dms-status{margin:8px 12px 0;color:#d8c8c2;min-height:16px;}
+.dms-reason,.dms-error{margin-top:6px;font-size:12px;}
+.dms-reason{color:#ffe7c2;}
+.dms-error{color:#ffd4bf;}
+.dms-confirm{margin-top:8px;padding:8px;border:1px solid #e25b45;border-radius:6px;background:#2a1c1a;color:#fff7f4;}
+.dms-restart-needed{border-color:#e25b45;box-shadow:0 0 0 1px rgba(226,91,69,.35);}
 .lg-node:has(.dms-root) [data-testid="node-widgets"]{flex:1 1 auto !important;width:100% !important;min-height:0 !important;align-self:stretch !important;grid-template-columns:minmax(0,1fr) !important;grid-template-rows:minmax(0,1fr) !important;}
 .lg-node:has(.dms-root) [data-widget-name="setup_panel"],
 .lg-node:has(.dms-root) [data-widget-name="setup_panel"] > *{width:100% !important;height:100% !important;min-width:0 !important;min-height:100% !important;align-self:stretch !important;pointer-events:auto !important;}
@@ -103,6 +116,7 @@ function attach(node) {
   if (node.devilMagi2Setup) return node.devilMagi2Setup;
   ensureCss();
 
+  const cardKey = nextCardKey();
   const root = el("div", "dms-root");
   const card = el("div", "dms-card");
   const scroll = el("div", "dms-scroll");
@@ -147,7 +161,7 @@ function attach(node) {
   const loraRow = el("div", "dms-row");
   const loraBox = document.createElement("input");
   loraBox.type = "checkbox";
-  loraBox.id = `dms-lora-${node.id}`;
+  loraBox.id = `${cardKey}-lora`;
   const loraLabel = document.createElement("label");
   loraLabel.htmlFor = loraBox.id;
   loraLabel.textContent = "Also download the speed LoRA (faster videos, 6 to 8 steps)";
@@ -169,7 +183,40 @@ function attach(node) {
   installBtn.type = "button";
   packActions.append(installBtn);
   packBox.append(packActions);
+  const installError = el("div", "dms-error");
+  packBox.append(installError);
   scroll.append(packBox);
+
+  const restartBox = el("div", "dms-sec");
+  restartBox.append(el("h3", "", "Restart ComfyUI"));
+  const restartText = el(
+    "div",
+    "dms-hw",
+    "Restart loads newly installed nodes. The same launch settings are kept.",
+  );
+  restartBox.append(restartText);
+  const restartActions = el("div", "dms-actions");
+  const restartBtn = el("button", "dms-btn restart", "Restart ComfyUI");
+  restartBtn.type = "button";
+  restartActions.append(restartBtn);
+  restartBox.append(restartActions);
+  const restartConfirm = el("div", "dms-confirm");
+  restartConfirm.style.display = "none";
+  restartConfirm.append(
+    el("div", "", "Restart ComfyUI now? This page will reload when the server is back."),
+  );
+  const restartConfirmActions = el("div", "dms-actions");
+  const restartYes = el("button", "dms-btn restart", "Yes, restart");
+  restartYes.type = "button";
+  const restartNo = el("button", "dms-btn", "Keep running");
+  restartNo.type = "button";
+  restartConfirmActions.append(restartYes, restartNo);
+  restartConfirm.append(restartConfirmActions);
+  restartBox.append(restartConfirm);
+  const restartNote = el("div", "dms-reason");
+  const restartError = el("div", "dms-error");
+  restartBox.append(restartNote, restartError);
+  scroll.append(restartBox);
 
   const licBox = el("div", "dms-sec");
   licBox.append(el("h3", "", "License"));
@@ -178,7 +225,7 @@ function attach(node) {
   const licRow = el("div", "dms-row");
   const licCheck = document.createElement("input");
   licCheck.type = "checkbox";
-  licCheck.id = `dms-lic-${node.id}`;
+  licCheck.id = `${cardKey}-lic`;
   const licLabel = document.createElement("label");
   licLabel.htmlFor = licCheck.id;
   licLabel.textContent = "I accept the MAGI-2 license (non-commercial use only)";
@@ -200,6 +247,9 @@ function attach(node) {
   resumeBtn.type = "button";
   dlActions.append(downloadBtn, cancelBtn, resumeBtn);
   dlBox.append(dlActions);
+  const downloadReason = el("div", "dms-reason");
+  const downloadError = el("div", "dms-error");
+  dlBox.append(downloadReason, downloadError);
   const bar = el("div", "dms-bar");
   const barFill = document.createElement("span");
   bar.append(barFill);
@@ -221,19 +271,36 @@ function attach(node) {
     timer: null,
     last: null,
     filling: false,
+    restarting: false,
   };
   node.devilMagi2Setup = state;
 
+  function downloadBlockReason() {
+    const job = state.last?.job;
+    const running = job && (job.status === "running" || job.status === "cancelling");
+    if (running) return "Download is off while a setup job is running.";
+    const missing = [];
+    if (!state.last?.pack?.installed) missing.push("install MAGI-2-ComfyUI first");
+    if (!licCheck.checked) missing.push("tick the license box");
+    if (!missing.length) return "";
+    if (missing.length === 1) return `Download is off: ${missing[0]}.`;
+    return `Download is off: ${missing[0]}, and ${missing[1]}.`;
+  }
+
   function setBusy(job) {
     const running = job && (job.status === "running" || job.status === "cancelling");
-    installBtn.disabled = running || !!state.last?.pack?.installed;
-    downloadBtn.disabled = running || !licCheck.checked || !state.last?.pack?.installed;
-    cancelBtn.disabled = !running;
+    const queueBusy = !!state.last?.queue_busy;
+    installBtn.disabled = running || !!state.last?.pack?.installed || state.restarting;
+    downloadBtn.disabled = running || !licCheck.checked || !state.last?.pack?.installed || state.restarting;
+    cancelBtn.disabled = !running || state.restarting;
     const canResume = job && ["interrupted", "cancelled", "error"].includes(job.status) && job.kind === "download";
-    resumeBtn.disabled = running || !canResume || !licCheck.checked;
-    quantSel.disabled = running;
-    formatSel.disabled = running;
-    loraBox.disabled = running;
+    resumeBtn.disabled = running || !canResume || !licCheck.checked || state.restarting;
+    quantSel.disabled = running || state.restarting;
+    formatSel.disabled = running || state.restarting;
+    loraBox.disabled = running || state.restarting;
+    restartBtn.disabled = running || queueBusy || state.restarting;
+    restartYes.disabled = running || queueBusy || state.restarting;
+    downloadReason.textContent = downloadBlockReason();
   }
 
   function renderJob(job) {
@@ -254,7 +321,10 @@ function attach(node) {
     line("Speed", formatBytes(job?.speed_bps));
     line("Time left", formatEta(job?.eta_seconds));
     if (job?.message) status.textContent = job.message;
-    if (job?.error) status.textContent = job.error;
+    if (job?.error) {
+      status.textContent = job.error;
+      downloadError.textContent = job.error;
+    }
     if (job?.status === "done") {
       nextBox.style.display = "block";
       if (job.next_step === "restart" || job.kind === "install") {
@@ -328,6 +398,7 @@ function attach(node) {
       warnBox.textContent = "";
     }
 
+    const restartNeeded = !!(data.restart?.needed || (data.pack?.installed && !data.nodes_loaded));
     if (data.pack?.installed) {
       packText.textContent = data.nodes_loaded
         ? "MAGI-2-ComfyUI is installed and loaded."
@@ -337,6 +408,24 @@ function attach(node) {
       packText.textContent =
         "MAGI-2-ComfyUI is not installed. Press the button, confirm, then restart ComfyUI.";
       installBtn.style.display = "";
+    }
+    restartBox.classList.toggle(
+      "dms-restart-needed",
+      restartNeeded || (data.job?.kind === "install" && data.job?.status === "done"),
+    );
+    if (restartNeeded) {
+      restartText.textContent =
+        "MAGI-2-ComfyUI is installed but not loaded yet. Restart ComfyUI so the new nodes appear.";
+    } else {
+      restartText.textContent =
+        "Restart loads newly installed nodes. The same launch settings are kept.";
+    }
+    if (data.queue_busy) {
+      restartNote.textContent = "Restart is off while a workflow is running or queued.";
+    } else if (data.job && (data.job.status === "running" || data.job.status === "cancelling")) {
+      restartNote.textContent = "Restart is off while a setup job is running.";
+    } else {
+      restartNote.textContent = "";
     }
 
     const license = data.license || {};
@@ -373,7 +462,9 @@ function attach(node) {
       const data = await fetchJson(`/devil-magi2-setup/status?${params.toString()}`);
       renderStatus(data);
     } catch (err) {
-      status.textContent = err.message || "Could not read setup status.";
+      if (!state.restarting) {
+        status.textContent = err.message || "Could not read setup status.";
+      }
     } finally {
       state.filling = false;
     }
@@ -393,20 +484,25 @@ function attach(node) {
     );
     if (!ok) return;
     try {
+      installError.textContent = "";
       status.textContent = "Installing MAGI-2-ComfyUI…";
       await post("/devil-magi2-setup/install", { confirm: true });
       await refresh();
     } catch (err) {
+      installError.textContent = err.message;
       status.textContent = err.message;
     }
   });
 
   downloadBtn.addEventListener("click", async () => {
-    if (!licCheck.checked) {
-      status.textContent = "Tick the license box before downloading.";
+    const reason = downloadBlockReason();
+    if (reason) {
+      downloadError.textContent = reason;
+      status.textContent = reason;
       return;
     }
     try {
+      downloadError.textContent = "";
       status.textContent = "Starting download…";
       await post("/devil-magi2-setup/download", {
         quant: quantSel.value || "auto",
@@ -416,28 +512,86 @@ function attach(node) {
       });
       await refresh();
     } catch (err) {
+      downloadError.textContent = err.message;
       status.textContent = err.message;
     }
   });
 
   cancelBtn.addEventListener("click", async () => {
     try {
+      downloadError.textContent = "";
       await post("/devil-magi2-setup/cancel", {});
       await refresh();
     } catch (err) {
+      downloadError.textContent = err.message;
       status.textContent = err.message;
     }
   });
 
   resumeBtn.addEventListener("click", async () => {
     if (!licCheck.checked) {
-      status.textContent = "Tick the license box before resuming.";
+      downloadError.textContent = "Tick the license box before resuming.";
+      status.textContent = downloadError.textContent;
       return;
     }
     try {
+      downloadError.textContent = "";
       await post("/devil-magi2-setup/resume", { license_accepted: true });
       await refresh();
     } catch (err) {
+      downloadError.textContent = err.message;
+      status.textContent = err.message;
+    }
+  });
+
+  async function waitForRestart() {
+    const started = Date.now();
+    let sawDown = false;
+    while (Date.now() - started < RESTART_WAIT_MS) {
+      try {
+        const response = await api.fetchApi("/devil-magi2-setup/status");
+        if (response.ok && (sawDown || Date.now() - started > 8000)) {
+          restartNote.textContent = "ComfyUI is back. Reloading so the new nodes appear…";
+          window.location.reload();
+          return;
+        }
+      } catch (_) {
+        sawDown = true;
+        restartNote.textContent = "ComfyUI is restarting. Waiting for it to come back…";
+      }
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    }
+    state.restarting = false;
+    restartError.textContent =
+      "ComfyUI did not come back in time. Start it again the same way you usually do, then refresh this page.";
+    restartNote.textContent = "";
+    setBusy(state.last?.job);
+  }
+
+  restartBtn.addEventListener("click", () => {
+    restartError.textContent = "";
+    if (restartBtn.disabled) {
+      restartError.textContent = restartNote.textContent || "Restart is not available right now.";
+      return;
+    }
+    restartConfirm.style.display = "block";
+  });
+  restartNo.addEventListener("click", () => {
+    restartConfirm.style.display = "none";
+  });
+  restartYes.addEventListener("click", async () => {
+    restartConfirm.style.display = "none";
+    try {
+      restartError.textContent = "";
+      await post("/devil-magi2-setup/restart", {});
+      state.restarting = true;
+      if (state.timer) clearInterval(state.timer);
+      state.timer = null;
+      restartNote.textContent = "ComfyUI is restarting. Waiting for it to come back…";
+      setBusy(state.last?.job);
+      await waitForRestart();
+    } catch (err) {
+      restartError.textContent = err.message;
       status.textContent = err.message;
     }
   });
@@ -452,19 +606,19 @@ function attach(node) {
       serialize: false,
       hideOnZoom: false,
       getMinHeight() {
-        return 780;
+        return 920;
       },
       getHeight() {
-        return 920;
+        return 1080;
       },
     });
     widget.serialize = false;
-    widget.computeLayoutSize = () => ({ minHeight: 780, minWidth: 440 });
-    widget.computeSize = (width) => [Math.max(width || 0, 440), 920];
+    widget.computeLayoutSize = () => ({ minHeight: 920, minWidth: 440 });
+    widget.computeSize = (width) => [Math.max(width || 0, 440), 1080];
   }
 
   const width = Math.max(node.size?.[0] || 0, 500);
-  const height = Math.max(node.size?.[1] || 0, 1020);
+  const height = Math.max(node.size?.[1] || 0, 1180);
   node.setSize?.([width, height]);
 
   refresh();
