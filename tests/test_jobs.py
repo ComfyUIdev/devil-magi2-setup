@@ -52,6 +52,27 @@ def test_cancel_marks_job_cancelled(tmp_path):
         clear_test_roots()
 
 
+def test_finished_job_keeps_its_id(tmp_path):
+    set_test_roots(state_file=tmp_path / "job.json")
+    try:
+        manager = JobManager()
+
+        def finish(job):
+            job.update(message="Download finished.", percent=100.0)
+
+        started = manager.start("download", {"quant": "qtip2"}, finish)
+        manager.wait(2)
+        first = manager.snapshot()
+        second = manager.snapshot()
+        assert first["status"] == "done"
+        assert first["id"] == started["id"]
+        assert first["id"]
+        assert first["updated_at"]
+        assert second == first
+    finally:
+        clear_test_roots()
+
+
 def test_interrupted_job_survives_reload(tmp_path):
     state = tmp_path / "job.json"
     set_test_roots(state_file=state)
