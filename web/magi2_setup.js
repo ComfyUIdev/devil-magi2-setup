@@ -6,11 +6,18 @@
  */
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import {
+  comboRefreshDecision,
+  isActiveStatus,
+  loadRefreshedKeys,
+  saveRefreshedKeys,
+} from "./job_refresh.js";
 
 const NODE_TYPE = "DevilMAGI2Setup";
 const STYLE_ID = "devil-magi2-setup-style";
 const HEADER = { "Content-Type": "application/json", "X-Devil-MAGI2-Setup": "1" };
 const POLL_MS = 800;
+const IDLE_POLL_MS = 5000;
 const RESTART_WAIT_MS = 90000;
 let cardSerial = 0;
 
@@ -269,9 +276,13 @@ function attach(node) {
     node,
     root,
     timer: null,
+    pollMs: 0,
     last: null,
     filling: false,
     restarting: false,
+    previousJobStatus: "",
+    sawActiveJob: false,
+    refreshedJobs: loadRefreshedKeys(window.sessionStorage),
   };
   node.devilMagi2Setup = state;
 
@@ -333,16 +344,42 @@ function attach(node) {
       } else {
         nextBox.textContent =
           "Models are ready. If a MAGI-2 list still looks empty, refresh the browser. Then open a MAGI-2 workflow, pick the model named on this card, and press Run.";
-        try {
-          app.refreshComboInNodes?.();
-        } catch (_) {
-          /* older frontends skip this */
-        }
+        maybeRefreshCombos(job);
       }
     } else if (job?.status !== "running") {
       nextBox.style.display = "none";
     }
     setBusy(job);
+    if (isActiveStatus(job?.status)) state.sawActiveJob = true;
+    state.previousJobStatus = job?.status || "";
+  }
+
+  function maybeRefreshCombos(job) {
+    const decision = comboRefreshDecision(
+      job,
+      state.previousJobStatus,
+      state.refreshedJobs,
+      state.sawActiveJob,
+    );
+    if (decision.remember && decision.key) {
+      state.refreshedJobs.add(decision.key);
+      saveRefreshedKeys(window.sessionStorage, state.refreshedJobs);
+    }
+    state.sawActiveJob = false;
+    if (!decision.refresh) return;
+    try {
+      app.refreshComboInNodes?.();
+    } catch (_) {
+      /* older frontends skip this */
+    }
+  }
+
+  function schedulePoll() {
+    const ms = isActiveStatus(state.last?.job?.status) ? POLL_MS : IDLE_POLL_MS;
+    if (state.timer && state.pollMs === ms) return;
+    if (state.timer) clearInterval(state.timer);
+    state.pollMs = ms;
+    state.timer = setInterval(refresh, ms);
   }
 
   function fillVersions(rec) {
@@ -461,6 +498,7 @@ function attach(node) {
       });
       const data = await fetchJson(`/devil-magi2-setup/status?${params.toString()}`);
       renderStatus(data);
+      schedulePoll();
     } catch (err) {
       if (!state.restarting) {
         status.textContent = err.message || "Could not read setup status.";
@@ -510,6 +548,7 @@ function attach(node) {
         include_lora: !!loraBox.checked,
         license_accepted: true,
       });
+      state.sawActiveJob = true;
       await refresh();
     } catch (err) {
       downloadError.textContent = err.message;
@@ -537,6 +576,7 @@ function attach(node) {
     try {
       downloadError.textContent = "";
       await post("/devil-magi2-setup/resume", { license_accepted: true });
+      state.sawActiveJob = true;
       await refresh();
     } catch (err) {
       downloadError.textContent = err.message;
@@ -622,7 +662,7 @@ function attach(node) {
   node.setSize?.([width, height]);
 
   refresh();
-  state.timer = setInterval(refresh, POLL_MS);
+  schedulePoll();
   const previousRemoved = node.onRemoved;
   node.onRemoved = function (...args) {
     if (state.timer) clearInterval(state.timer);

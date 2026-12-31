@@ -44,7 +44,7 @@ Do not look for this pack in the Registry list. It is GitHub-only.
 4. If MAGI-2-ComfyUI is missing, press **Install MAGI-2-ComfyUI** and confirm.
 5. Press **Restart ComfyUI**, confirm on the card, and wait for the page to reload. The button is always there. It is highlighted when the pack is on disk but the nodes are not loaded yet.
 6. Tick the license box.
-7. Press **Download models**. If the button is off, the card says what is missing: install the pack, or tick the license. Leave the card open, or refresh the browser: the download keeps going.
+7. Press **Download models**. If the button is off, the card says what is missing: install the pack, or tick the license. Leave the card open, or refresh the browser: the download keeps going. When the download finishes, the card refreshes the model lists once.
 8. When it finishes, restart again if a MAGI-2 list still looks empty.
 9. Open a MAGI-2 workflow from that pack, for example `t2v_clean.json`, pick the model, and press Run.
 
