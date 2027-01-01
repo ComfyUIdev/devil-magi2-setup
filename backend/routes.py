@@ -21,7 +21,7 @@ from .security import (
     parse_restart_body,
     parse_resume_body,
 )
-from .constants import LICENSE_NAME, LICENSE_URL, UPSTREAM_URL, WEIGHTS_URL
+from .constants import LICENSE_NAME, LICENSE_URL, QUANT_CHOICES, UPSTREAM_URL, WEIGHTS_URL
 
 _ROUTES_READY = False
 
@@ -124,7 +124,7 @@ def register_on(routes, web) -> None:
         quant = query.get("quant", "auto")
         fmt = query.get("format", "sharded")
         include = query.get("include_lora", "0") in ("1", "true", "yes")
-        if quant not in ("auto", "qtip2", "qtip15", "w4a8", "lf-ternary"):
+        if quant not in QUANT_CHOICES:
             quant = "auto"
         if fmt not in ("sharded", "single"):
             fmt = "sharded"
